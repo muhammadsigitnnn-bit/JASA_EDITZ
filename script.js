@@ -3,140 +3,204 @@
    ===================================================== */
 const CONFIG = {
   // Nomor WhatsApp: awali 62 (tanpa 0, tanpa +, tanpa spasi)
-  // Contoh: 0812-3456-7890  ->  6288989653767
   whatsappNumber: "6288989653767",
 
-  // Nama yang muncul di pesan pembuka
-  namaKamu: "Muhammad Sigit"
+  // Sapaan yang muncul di pesan pembuka ("Halo kak, ...")
+  namaKamu: "kak"
 };
 
 /* ===================================================== */
 
-const waBase = `https://wa.me/${CONFIG.whatsappNumber}`;
+const $ = (id) => document.getElementById(id);
+const isHP = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
-// Tombol WhatsApp melayang: chat langsung dengan pesan singkat
-const waFloat = document.getElementById("waFloat");
-const pesanAwal = `${waBase}?text=${encodeURIComponent("Halo, saya mau tanya soal jasa edit video.")}`;
-waFloat.href = pesanAwal;
+function linkWa(pesan) {
+  return `https://wa.me/${CONFIG.whatsappNumber}?text=${encodeURIComponent(pesan)}`;
+}
 
-// Tombol "Pesan lewat WhatsApp" di bagian atas
-const heroWa = document.getElementById("heroWa");
-if (heroWa) heroWa.href = pesanAwal;
+// Kirim ke WhatsApp: salin pesan, buka WA, dan tampilkan link cadangan
+function kirimWa(pesan, errorEl) {
+  const url = linkWa(pesan);
+
+  // Salin pesan ke clipboard sebagai cadangan
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(pesan).catch(() => {});
+  }
+
+  // Tampilkan link cadangan di bawah form
+  if (errorEl) {
+    errorEl.textContent = "";
+    errorEl.append("Membuka WhatsApp... Kalau tidak terbuka, ");
+    const a = document.createElement("a");
+    a.href = url;
+    a.target = "_blank";
+    a.rel = "noopener";
+    a.textContent = "klik di sini";
+    a.style.textDecoration = "underline";
+    errorEl.append(a, ". Pesan juga sudah disalin, tinggal tempel di chat.");
+  }
+
+  // HP: buka di tab yang sama. Laptop: buka di tab baru.
+  if (isHP) {
+    window.location.href = url;
+  } else {
+    const jendela = window.open(url, "_blank");
+    if (!jendela) window.location.href = url;
+  }
+}
+
+// Tombol WhatsApp melayang dan tombol di hero
+const pesanAwal = linkWa("Halo kak, saya mau tanya soal jasa edit video.");
+if ($("waFloat")) $("waFloat").href = pesanAwal;
+if ($("heroWa")) $("heroWa").href = pesanAwal;
 
 // Tahun di footer
-document.getElementById("year").textContent = new Date().getFullYear();
+if ($("year")) $("year").textContent = new Date().getFullYear();
 
 // Header berubah saat halaman di-scroll
-const header = document.getElementById("header");
-const onScroll = () => header.classList.toggle("scrolled", window.scrollY > 30);
-window.addEventListener("scroll", onScroll, { passive: true });
-onScroll();
+const header = $("header");
+if (header) {
+  const onScroll = () => header.classList.toggle("scrolled", window.scrollY > 30);
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+}
 
 // Menu mobile
-const navToggle = document.getElementById("navToggle");
-const nav = document.getElementById("nav");
-
-navToggle.addEventListener("click", () => {
-  const open = nav.classList.toggle("open");
-  navToggle.setAttribute("aria-expanded", String(open));
-  navToggle.setAttribute("aria-label", open ? "Tutup menu" : "Buka menu");
-});
-
-nav.querySelectorAll("a").forEach((link) => {
-  link.addEventListener("click", () => {
-    nav.classList.remove("open");
-    navToggle.setAttribute("aria-expanded", "false");
+const navToggle = $("navToggle");
+const nav = $("nav");
+if (navToggle && nav) {
+  navToggle.addEventListener("click", () => {
+    const open = nav.classList.toggle("open");
+    navToggle.setAttribute("aria-expanded", String(open));
+    navToggle.setAttribute("aria-label", open ? "Tutup menu" : "Buka menu");
   });
-});
-
-// Hanya satu video yang diputar dalam satu waktu
-const videos = document.querySelectorAll(".video-card video");
-videos.forEach((video) => {
-  video.addEventListener("play", () => {
-    videos.forEach((other) => {
-      if (other !== video) other.pause();
+  nav.querySelectorAll("a").forEach((link) => {
+    link.addEventListener("click", () => {
+      nav.classList.remove("open");
+      navToggle.setAttribute("aria-expanded", "false");
     });
   });
-});
-
-// Form pesanan
-const form = document.getElementById("orderForm");
-const jenisSelect = document.getElementById("jenis");
-const levelSelect = document.getElementById("level");
-const formError = document.getElementById("formError");
-
-function pilihDanScroll(select, value) {
-  const option = [...select.options].find((o) => o.value === value || o.text === value);
-  if (option) select.value = option.value || option.text;
-  document.getElementById("pesan").scrollIntoView({ behavior: "smooth" });
 }
 
-// Tombol "Pesan jenis ini" pada tiap video
+/* ========== Form pesanan ========== */
+const form = $("orderForm");
+const formError = $("formError");
+
+function pilihDanScroll(select, value) {
+  if (!select) return;
+  const option = [...select.options].find((o) => o.value === value || o.text === value);
+  if (option) select.value = option.value || option.text;
+  const target = $("pesan");
+  if (target) target.scrollIntoView({ behavior: "smooth" });
+}
+
 document.querySelectorAll("[data-jenis]").forEach((btn) => {
-  btn.addEventListener("click", () => pilihDanScroll(jenisSelect, btn.dataset.jenis));
+  btn.addEventListener("click", () => pilihDanScroll($("jenis"), btn.dataset.jenis));
 });
-
-// Tombol pilih paket harga
 document.querySelectorAll("[data-level]").forEach((btn) => {
-  btn.addEventListener("click", () => pilihDanScroll(levelSelect, btn.dataset.level));
+  btn.addEventListener("click", () => pilihDanScroll($("level"), btn.dataset.level));
 });
 
-// Tombol "Isi form dengan contoh ini"
-const fillExample = document.getElementById("fillExample");
-if (fillExample) {
-  fillExample.addEventListener("click", () => {
-    form.nama.value = "Budi Santoso";
-    form.jenis.value = "Vlog";
-    form.level.value = "Menengah (mulai Rp50K)";
-    form.durasi.value = "10 menit";
-    form.deadline.value = "3 hari lagi";
-    form.catatan.value = "Vlog liburan ke Bali, hasil akhir sekitar 3 menit. Musik santai, judul teks di awal, warna hangat.";
+if ($("fillExample")) {
+  $("fillExample").addEventListener("click", () => {
+    $("nama").value = "Budi Santoso";
+    $("jenis").value = "Vlog";
+    $("level").value = "Menengah (mulai Rp50K)";
+    $("durasi").value = "10 menit";
+    $("deadline").value = "3 hari lagi";
+    $("catatan").value = "Vlog liburan ke Bali, hasil akhir sekitar 3 menit. Musik santai, judul teks di awal, warna hangat.";
     formError.textContent = "";
-    form.nama.focus();
+    $("nama").focus();
   });
 }
 
-// Kirim ke WhatsApp
-form.addEventListener("submit", (e) => {
-  e.preventDefault();
+if (form) {
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
 
-  const data = {
-    nama: form.nama.value.trim(),
-    jenis: form.jenis.value,
-    level: form.level.value,
-    durasi: form.durasi.value.trim(),
-    deadline: form.deadline.value.trim(),
-    catatan: form.catatan.value.trim()
-  };
+    const data = {
+      nama: $("nama").value.trim(),
+      jenis: $("jenis").value,
+      level: $("level").value,
+      durasi: $("durasi").value.trim(),
+      deadline: $("deadline").value.trim(),
+      catatan: $("catatan").value.trim()
+    };
 
-  // Validasi
-  [form.nama, form.jenis, form.level].forEach((el) => el.classList.remove("invalid"));
-  const kosong = [];
-  if (!data.nama) { kosong.push("nama"); form.nama.classList.add("invalid"); }
-  if (!data.jenis) { kosong.push("jenis video"); form.jenis.classList.add("invalid"); }
-  if (!data.level) { kosong.push("tingkat editing"); form.level.classList.add("invalid"); }
+    [$("nama"), $("jenis"), $("level")].forEach((el) => el.classList.remove("invalid"));
+    const kosong = [];
+    if (!data.nama) { kosong.push("nama"); $("nama").classList.add("invalid"); }
+    if (!data.jenis) { kosong.push("jenis video"); $("jenis").classList.add("invalid"); }
+    if (!data.level) { kosong.push("tingkat editing"); $("level").classList.add("invalid"); }
 
-  if (kosong.length) {
-    formError.textContent = `Lengkapi dulu: ${kosong.join(", ")}.`;
-    return;
-  }
-  formError.textContent = "";
+    if (kosong.length) {
+      formError.textContent = `Lengkapi dulu: ${kosong.join(", ")}.`;
+      return;
+    }
 
-  const pesan = [
-    `Halo ${CONFIG.saya},mau pesan jasa edit video.`,
-    "",
-    `Nama: ${data.nama}`,
-    `Jenis video: ${data.jenis}`,
-    `Tingkat editing: ${data.level}`,
-    `Durasi video mentah: ${data.durasi || "-"}`,
-    `Batas waktu: ${data.deadline || "-"}`,
-    `Catatan: ${data.catatan || "-"}`,
-    "",
-    "Mohon info harga dan langkah selanjutnya. Terima kasih."
-  ].join("\n");
+    const pesan = [
+      `Halo ${CONFIG.namaKamu}, saya mau pesan jasa edit video.`,
+      "",
+      `Nama: ${data.nama}`,
+      `Jenis video: ${data.jenis}`,
+      `Tingkat editing: ${data.level}`,
+      `Durasi video mentah: ${data.durasi || "-"}`,
+      `Batas waktu: ${data.deadline || "-"}`,
+      `Catatan: ${data.catatan || "-"}`,
+      "",
+      "Mohon info harga dan langkah selanjutnya. Terima kasih."
+    ].join("\n");
 
-  const url = `${waBase}?text=${encodeURIComponent(pesan)}`;
-  const jendela = window.open(url, "_blank");
-  // Jika popup diblokir browser, buka di tab yang sama
-  if (!jendela) window.location.href = url;
+    kirimWa(pesan, formError);
+  });
+}
+
+/* ========== Form konsultasi ========== */
+const konsultasiForm = $("konsultasiForm");
+const konsultasiError = $("konsultasiError");
+
+document.querySelectorAll("[data-tanya]").forEach((chip) => {
+  chip.addEventListener("click", () => {
+    $("k-pertanyaan").value = chip.dataset.tanya;
+    $("k-pertanyaan").focus();
+  });
 });
+
+if (konsultasiForm) {
+  konsultasiForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+
+    const d = {
+      nama: $("k-nama").value.trim(),
+      topik: $("k-topik").value,
+      jenis: $("k-jenis").value,
+      pertanyaan: $("k-pertanyaan").value.trim(),
+      referensi: $("k-referensi").value.trim()
+    };
+
+    [$("k-nama"), $("k-topik"), $("k-pertanyaan")].forEach((el) => el.classList.remove("invalid"));
+    const kosong = [];
+    if (!d.nama) { kosong.push("nama"); $("k-nama").classList.add("invalid"); }
+    if (!d.topik) { kosong.push("topik"); $("k-topik").classList.add("invalid"); }
+    if (!d.pertanyaan) { kosong.push("pertanyaan"); $("k-pertanyaan").classList.add("invalid"); }
+
+    if (kosong.length) {
+      konsultasiError.textContent = `Lengkapi dulu: ${kosong.join(", ")}.`;
+      return;
+    }
+
+    const pesan = [
+      `Halo ${CONFIG.namaKamu}, saya mau konsultasi dulu sebelum memesan.`,
+      "",
+      `Nama: ${d.nama}`,
+      `Topik: ${d.topik}`,
+      `Jenis video: ${d.jenis || "Belum tahu"}`,
+      `Pertanyaan: ${d.pertanyaan}`,
+      `Referensi: ${d.referensi || "-"}`,
+      "",
+      "Terima kasih."
+    ].join("\n");
+
+    kirimWa(pesan, konsultasiError);
+  });
+}
