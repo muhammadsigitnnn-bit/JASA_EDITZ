@@ -10,7 +10,190 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=Figtree:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=8">
-  <script src="script.js?v=9"></script>
+ <script>
+(function () {
+  "use strict";
+
+  /* ===== PENGATURAN ===== */
+  var NOMOR = "6288989653767";   // awali 62, tanpa 0 dan tanpa +
+  var SAPAAN = "kak";            // muncul di "Halo kak, ..."
+  /* ====================== */
+
+  // Tampilkan error JavaScript di layar supaya kelihatan di HP
+  window.addEventListener("error", function (e) {
+    var b = document.createElement("div");
+    b.style.cssText = "position:fixed;left:0;right:0;top:0;z-index:999;background:#b00020;color:#fff;padding:8px 12px;font:13px/1.4 sans-serif";
+    b.textContent = "Error script: " + e.message + " (baris " + e.lineno + ")";
+    document.body.appendChild(b);
+  });
+
+  function $(id) { return document.getElementById(id); }
+  function nilai(id) { var el = $(id); return el ? el.value.trim() : ""; }
+  function linkWa(pesan) {
+    return "https://wa.me/" + NOMOR + "?text=" + encodeURIComponent(pesan);
+  }
+  function setPesan(el, teks, ok) {
+    if (!el) return;
+    el.textContent = teks;
+    el.style.color = ok ? "#8fd19e" : "";
+  }
+
+  function kirimWa(pesan, errorEl) {
+    var url = linkWa(pesan);
+    if (errorEl) {
+      setPesan(errorEl, "Membuka WhatsApp... Kalau tidak terbuka, ", true);
+      var a = document.createElement("a");
+      a.href = url; a.target = "_blank"; a.rel = "noopener";
+      a.textContent = "klik di sini";
+      a.style.textDecoration = "underline";
+      errorEl.appendChild(a);
+      errorEl.appendChild(document.createTextNode("."));
+    }
+    window.location.href = url;
+  }
+
+  function cekKosong(errorEl, daftar) {
+    var kosong = [], pertama = null;
+    daftar.forEach(function (item) {
+      var el = $(item[0]);
+      if (!el) return;
+      el.classList.remove("invalid");
+      if (!el.value.trim()) {
+        kosong.push(item[1]);
+        el.classList.add("invalid");
+        if (!pertama) pertama = el;
+      }
+    });
+    if (kosong.length) {
+      setPesan(errorEl, "Lengkapi dulu: " + kosong.join(", ") + ".", false);
+      errorEl.scrollIntoView({ behavior: "smooth", block: "center" });
+      if (pertama) pertama.focus({ preventScroll: true });
+      return false;
+    }
+    return true;
+  }
+
+  /* ----- Tombol WA melayang & hero ----- */
+  var awal = linkWa("Halo " + SAPAAN + ", saya mau tanya soal jasa edit video.");
+  if ($("waFloat")) $("waFloat").href = awal;
+  if ($("heroWa")) $("heroWa").href = awal;
+  if ($("year")) $("year").textContent = new Date().getFullYear();
+
+  /* ----- Header & menu ----- */
+  var header = $("header");
+  function onScroll() { if (header) header.classList.toggle("scrolled", window.scrollY > 30); }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
+  var toggle = $("navToggle"), nav = $("nav");
+  if (toggle && nav) {
+    toggle.addEventListener("click", function () {
+      var open = nav.classList.toggle("open");
+      toggle.setAttribute("aria-expanded", String(open));
+    });
+    nav.addEventListener("click", function (e) {
+      if (e.target.closest("a")) {
+        nav.classList.remove("open");
+        toggle.setAttribute("aria-expanded", "false");
+      }
+    });
+  }
+
+  /* ----- Semua klik tombol ditangani di sini ----- */
+  document.addEventListener("click", function (e) {
+    var t = e.target;
+
+    // Pesan jenis ini
+    var j = t.closest("[data-jenis]");
+    if (j && $("jenis")) {
+      $("jenis").value = j.getAttribute("data-jenis");
+      $("pesan").scrollIntoView({ behavior: "smooth" });
+      return;
+    }
+
+    // Pilih paket harga
+    var l = t.closest("[data-level]");
+    if (l && $("level")) {
+      $("level").value = l.getAttribute("data-level");
+      $("pesan").scrollIntoView({ behavior: "smooth" });
+      return;
+    }
+
+    // Isi form dengan contoh
+    if (t.closest("#fillExample")) {
+      $("nama").value = "Budi Santoso";
+      $("jenis").value = "Vlog";
+      $("level").value = "Menengah (mulai Rp50K)";
+      $("durasi").value = "10 menit";
+      $("deadline").value = "3 hari lagi";
+      $("catatan").value = "Vlog liburan ke Bali, hasil akhir sekitar 3 menit. Musik santai, judul teks di awal, warna hangat.";
+      setPesan($("formError"), "", false);
+      return;
+    }
+
+    // Pertanyaan cepat konsultasi
+    var c = t.closest("[data-tanya]");
+    if (c && $("k-pertanyaan")) {
+      $("k-pertanyaan").value = c.getAttribute("data-tanya");
+      setPesan($("konsultasiError"), "", false);
+      ($("k-nama").value.trim() ? $("k-pertanyaan") : $("k-nama")).focus();
+    }
+  });
+
+  /* ----- Kirim pesanan ----- */
+  var form = $("orderForm");
+  if (form) {
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var err = $("formError");
+      if (!cekKosong(err, [["nama", "nama"], ["jenis", "jenis video"], ["level", "tingkat editing"]])) return;
+
+      var pesan = [
+        "Halo " + SAPAAN + ", saya mau pesan jasa edit video.",
+        "",
+        "Nama: " + nilai("nama"),
+        "Jenis video: " + nilai("jenis"),
+        "Tingkat editing: " + nilai("level"),
+        "Durasi video mentah: " + (nilai("durasi") || "-"),
+        "Batas waktu: " + (nilai("deadline") || "-"),
+        "Catatan: " + (nilai("catatan") || "-"),
+        "",
+        "Mohon info harga dan langkah selanjutnya. Terima kasih."
+      ].join("\n");
+      kirimWa(pesan, err);
+    });
+  }
+
+  /* ----- Kirim konsultasi ----- */
+  var kForm = $("konsultasiForm");
+  if (kForm) {
+    kForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var err = $("konsultasiError");
+      if (!cekKosong(err, [["k-nama", "nama"], ["k-pertanyaan", "pertanyaan"]])) return;
+
+      var pesan = [
+        "Halo " + SAPAAN + ", saya mau konsultasi dulu sebelum memesan.",
+        "",
+        "Nama: " + nilai("k-nama"),
+        "Topik: " + (nilai("k-topik") || "Umum"),
+        "Jenis video: " + (nilai("k-jenis") || "Belum tahu"),
+        "Pertanyaan: " + nilai("k-pertanyaan"),
+        "Referensi: " + (nilai("k-referensi") || "-"),
+        "",
+        "Terima kasih."
+      ].join("\n");
+      kirimWa(pesan, err);
+    });
+  }
+
+  // Hapus tulisan "Membuka WhatsApp..." saat kembali ke halaman
+  window.addEventListener("pageshow", function () {
+    setPesan($("formError"), "", false);
+    setPesan($("konsultasiError"), "", false);
+  });
+})();
+</script>
 </head>
 <body>
 
