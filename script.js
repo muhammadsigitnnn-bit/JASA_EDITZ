@@ -18,23 +18,37 @@ function linkWa(pesan) {
   return `https://wa.me/${CONFIG.whatsappNumber}?text=${encodeURIComponent(pesan)}`;
 }
 
-// Tampilkan pesan error, gulir ke sana, dan aktifkan kolom yang kosong
+// Tampilkan teks di bawah form. ok = true: hijau (info), false: merah (error)
+function setPesan(el, teks, ok) {
+  if (!el) return;
+  el.textContent = teks;
+  el.style.color = ok ? "#8fd19e" : "";
+}
+
+function bersihkanPesan() {
+  setPesan($("formError"), "", false);
+  setPesan($("konsultasiError"), "", false);
+}
+
+// Tampilkan error, gulir ke sana, dan aktifkan kolom yang kosong
 function tampilkanError(errorEl, kosongList, elemenPertama) {
-  errorEl.textContent = `Lengkapi dulu: ${kosongList.join(", ")}.`;
+  setPesan(errorEl, `Lengkapi dulu: ${kosongList.join(", ")}.`, false);
   errorEl.scrollIntoView({ behavior: "smooth", block: "center" });
   if (elemenPertama) elemenPertama.focus({ preventScroll: true });
 }
 
-// Kirim ke WhatsApp: salin pesan, buka WA, dan tampilkan link cadangan
+// Kirim ke WhatsApp
 function kirimWa(pesan, errorEl) {
   const url = linkWa(pesan);
 
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(pesan).catch(() => {});
-  }
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(pesan).catch(() => {});
+    }
+  } catch (err) { /* abaikan */ }
 
   if (errorEl) {
-    errorEl.textContent = "";
+    setPesan(errorEl, "", true);
     errorEl.append("Membuka WhatsApp... Kalau tidak terbuka, ");
     const a = document.createElement("a");
     a.href = url;
@@ -42,7 +56,7 @@ function kirimWa(pesan, errorEl) {
     a.rel = "noopener";
     a.textContent = "klik di sini";
     a.style.textDecoration = "underline";
-    errorEl.append(a, ". Pesan juga sudah disalin, tinggal tempel di chat.");
+    errorEl.append(a, ".");
   }
 
   // HP: buka di tab yang sama. Laptop: buka di tab baru.
@@ -53,6 +67,9 @@ function kirimWa(pesan, errorEl) {
     if (!jendela) window.location.href = url;
   }
 }
+
+// Saat kembali ke halaman (tombol Back), hapus tulisan "Membuka WhatsApp..."
+window.addEventListener("pageshow", bersihkanPesan);
 
 // Tombol WhatsApp melayang dan tombol di hero
 const pesanAwal = linkWa("Halo kak, saya mau tanya soal jasa edit video.");
@@ -106,7 +123,7 @@ document.querySelectorAll("[data-level]").forEach((btn) => {
   btn.addEventListener("click", () => pilihDanScroll($("level"), btn.dataset.level));
 });
 
-if ($("fillExample")) {
+if ($("fillExample") && form) {
   $("fillExample").addEventListener("click", () => {
     $("nama").value = "Budi Santoso";
     $("jenis").value = "Vlog";
@@ -114,7 +131,7 @@ if ($("fillExample")) {
     $("durasi").value = "10 menit";
     $("deadline").value = "3 hari lagi";
     $("catatan").value = "Vlog liburan ke Bali, hasil akhir sekitar 3 menit. Musik santai, judul teks di awal, warna hangat.";
-    formError.textContent = "";
+    setPesan(formError, "", false);
     $("nama").focus();
   });
 }
@@ -165,20 +182,20 @@ if (form) {
 const konsultasiForm = $("konsultasiForm");
 const konsultasiError = $("konsultasiError");
 
-// Tombol pertanyaan cepat: isi pertanyaan, lalu arahkan ke kolom yang masih kosong
-document.querySelectorAll("[data-tanya]").forEach((chip) => {
-  chip.addEventListener("click", () => {
-    $("k-pertanyaan").value = chip.dataset.tanya;
-    konsultasiError.textContent = "";
-    if (!$("k-nama").value.trim()) {
-      $("k-nama").focus();
-    } else {
-      $("k-pertanyaan").focus();
-    }
-  });
-});
-
 if (konsultasiForm) {
+  // Tombol pertanyaan cepat: isi pertanyaan, lalu arahkan ke kolom yang masih kosong
+  document.querySelectorAll("[data-tanya]").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      $("k-pertanyaan").value = chip.dataset.tanya;
+      setPesan(konsultasiError, "", false);
+      if (!$("k-nama").value.trim()) {
+        $("k-nama").focus();
+      } else {
+        $("k-pertanyaan").focus();
+      }
+    });
+  });
+
   konsultasiForm.addEventListener("submit", (e) => {
     e.preventDefault();
 
