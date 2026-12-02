@@ -18,16 +18,21 @@ function linkWa(pesan) {
   return `https://wa.me/${CONFIG.whatsappNumber}?text=${encodeURIComponent(pesan)}`;
 }
 
+// Tampilkan pesan error, gulir ke sana, dan aktifkan kolom yang kosong
+function tampilkanError(errorEl, kosongList, elemenPertama) {
+  errorEl.textContent = `Lengkapi dulu: ${kosongList.join(", ")}.`;
+  errorEl.scrollIntoView({ behavior: "smooth", block: "center" });
+  if (elemenPertama) elemenPertama.focus({ preventScroll: true });
+}
+
 // Kirim ke WhatsApp: salin pesan, buka WA, dan tampilkan link cadangan
 function kirimWa(pesan, errorEl) {
   const url = linkWa(pesan);
 
-  // Salin pesan ke clipboard sebagai cadangan
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(pesan).catch(() => {});
   }
 
-  // Tampilkan link cadangan di bawah form
   if (errorEl) {
     errorEl.textContent = "";
     errorEl.append("Membuka WhatsApp... Kalau tidak terbuka, ");
@@ -129,12 +134,13 @@ if (form) {
 
     [$("nama"), $("jenis"), $("level")].forEach((el) => el.classList.remove("invalid"));
     const kosong = [];
-    if (!data.nama) { kosong.push("nama"); $("nama").classList.add("invalid"); }
-    if (!data.jenis) { kosong.push("jenis video"); $("jenis").classList.add("invalid"); }
-    if (!data.level) { kosong.push("tingkat editing"); $("level").classList.add("invalid"); }
+    let pertama = null;
+    if (!data.nama) { kosong.push("nama"); $("nama").classList.add("invalid"); pertama = pertama || $("nama"); }
+    if (!data.jenis) { kosong.push("jenis video"); $("jenis").classList.add("invalid"); pertama = pertama || $("jenis"); }
+    if (!data.level) { kosong.push("tingkat editing"); $("level").classList.add("invalid"); pertama = pertama || $("level"); }
 
     if (kosong.length) {
-      formError.textContent = `Lengkapi dulu: ${kosong.join(", ")}.`;
+      tampilkanError(formError, kosong, pertama);
       return;
     }
 
@@ -159,10 +165,16 @@ if (form) {
 const konsultasiForm = $("konsultasiForm");
 const konsultasiError = $("konsultasiError");
 
+// Tombol pertanyaan cepat: isi pertanyaan, lalu arahkan ke kolom yang masih kosong
 document.querySelectorAll("[data-tanya]").forEach((chip) => {
   chip.addEventListener("click", () => {
     $("k-pertanyaan").value = chip.dataset.tanya;
-    $("k-pertanyaan").focus();
+    konsultasiError.textContent = "";
+    if (!$("k-nama").value.trim()) {
+      $("k-nama").focus();
+    } else {
+      $("k-pertanyaan").focus();
+    }
   });
 });
 
@@ -178,14 +190,15 @@ if (konsultasiForm) {
       referensi: $("k-referensi").value.trim()
     };
 
-    [$("k-nama"), $("k-topik"), $("k-pertanyaan")].forEach((el) => el.classList.remove("invalid"));
+    // Hanya nama dan pertanyaan yang wajib
+    [$("k-nama"), $("k-pertanyaan")].forEach((el) => el.classList.remove("invalid"));
     const kosong = [];
-    if (!d.nama) { kosong.push("nama"); $("k-nama").classList.add("invalid"); }
-    if (!d.topik) { kosong.push("topik"); $("k-topik").classList.add("invalid"); }
-    if (!d.pertanyaan) { kosong.push("pertanyaan"); $("k-pertanyaan").classList.add("invalid"); }
+    let pertama = null;
+    if (!d.nama) { kosong.push("nama"); $("k-nama").classList.add("invalid"); pertama = pertama || $("k-nama"); }
+    if (!d.pertanyaan) { kosong.push("pertanyaan"); $("k-pertanyaan").classList.add("invalid"); pertama = pertama || $("k-pertanyaan"); }
 
     if (kosong.length) {
-      konsultasiError.textContent = `Lengkapi dulu: ${kosong.join(", ")}.`;
+      tampilkanError(konsultasiError, kosong, pertama);
       return;
     }
 
@@ -193,7 +206,7 @@ if (konsultasiForm) {
       `Halo ${CONFIG.namaKamu}, saya mau konsultasi dulu sebelum memesan.`,
       "",
       `Nama: ${d.nama}`,
-      `Topik: ${d.topik}`,
+      `Topik: ${d.topik || "Umum"}`,
       `Jenis video: ${d.jenis || "Belum tahu"}`,
       `Pertanyaan: ${d.pertanyaan}`,
       `Referensi: ${d.referensi || "-"}`,
